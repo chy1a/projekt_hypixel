@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-
+import 'ekran_statystyk.dart';
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -11,42 +11,51 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _usernameController = TextEditingController();
 
-  // Dostęp do lokalnej bazy danych Hive
+
   final Box _historyBox = Hive.box('recent_searches');
 
-  // Funkcja, która tylko dodaje wpis do bazy Hive (max 6 bloczków)
+
   void _addPlayerToHive(String username) {
     if (username.isEmpty) return;
 
-    // Pobieramy aktualną listę z bazy (jeśli pusta, to tworzy nową listę)
+
     List<dynamic> history = _historyBox.get('players', defaultValue: []);
     List<String> currentHistory = List<String>.from(history);
 
-    // Usuwamy duplikat, jeśli taki nick już istniał
+
     currentHistory.removeWhere((name) => name.toLowerCase() == username.toLowerCase());
 
-    // Wstawiamy nowy nick na sam początek listy
+
     currentHistory.insert(0, username);
 
-    // Jeśli jest więcej niż 6 bloczków, usuwamy najstarszy
+
     if (currentHistory.length > 6) {
       currentHistory = currentHistory.sublist(0, 6);
     }
 
-    // Zapisujemy zaktualizowaną listę z powrotem do bazy Hive
+
     _historyBox.put('players', currentHistory);
 
-    // Czyścimy pole tekstowe po dodaniu
+
     _usernameController.clear();
+
+    if (mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => StatsScreen(username: username),
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // ValueListenableBuilder automatycznie odświeża ekran, gdy dodasz coś do Hive
+
     return ValueListenableBuilder(
       valueListenable: _historyBox.listenable(),
       builder: (context, Box box, child) {
-        // Pobieramy listę zapisanych graczy do wyświetlenia
+
         List<dynamic> rawHistory = box.get('players', defaultValue: []);
         List<String> history = List<String>.from(rawHistory);
 
@@ -75,7 +84,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                   const SizedBox(height: 35),
 
-                  // POLE TEKSTOWE
+
                   const Text(
                     'Wprowadz nick',
                     style: TextStyle(color: Colors.black, fontSize: 15),
@@ -93,7 +102,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         borderRadius: BorderRadius.circular(10),
                         borderSide: BorderSide.none,
                       ),
-                      // Przycisk ze strzałką wywołuje zapis do Hive
+
                       suffixIcon: IconButton(
                         icon: const Icon(Icons.arrow_forward, color: Colors.greenAccent),
                         onPressed: () => _addPlayerToHive(_usernameController.text.trim()),
@@ -102,7 +111,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                   const SizedBox(height: 35),
 
-                  // SEKCJA Z BLOCZKAMI (HISTORIA)
+
                   if (history.isNotEmpty) ...[
                     const Text(
                       'Recent searches',
@@ -110,7 +119,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Siatka wyświetlająca bloczki
+
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -123,16 +132,27 @@ class _SearchScreenState extends State<SearchScreen> {
                       itemCount: history.length,
                       itemBuilder: (context, index) {
                         final playerName = history[index];
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE7E1B1),
+                        return InkWell(
+                            onTap: () {
+
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => StatsScreen(username: playerName),
+                                ),
+                              );
+                            },
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.white),
-                          ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE7E1B1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white),
+                              ),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           child: Row(
                             children: [
-                              // Okrągły znaczek z pierwszą literą imienia
+
                               CircleAvatar(
                                 backgroundColor: Color(0xFF306D29),
                                 radius: 16,
@@ -142,7 +162,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              // Nazwa wpisanego użytkownika
+
                               Expanded(
                                 child: Text(
                                   playerName,
@@ -152,6 +172,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               ),
                             ],
                           ),
+                            )
                         );
                       },
                     ),
