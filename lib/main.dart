@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'strona_ladowania.dart';
-import 'ekran_statystyk.dart';
+
 void main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
