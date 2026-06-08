@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'ekran_statystyk.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -14,36 +17,72 @@ class _SearchScreenState extends State<SearchScreen> {
 
   final Box _historyBox = Hive.box('recent_searches');
 
-
-  void _addPlayerToHive(String username) {
+  bool _isLoading = false;
+  void _searchAndAddPlayer(String username) async {
     if (username.isEmpty) return;
 
-
-    List<dynamic> history = _historyBox.get('players', defaultValue: []);
-    List<String> currentHistory = List<String>.from(history);
-
-
-    currentHistory.removeWhere((name) => name.toLowerCase() == username.toLowerCase());
+    setState(() {
+      _isLoading = true;
+    });
 
 
-    currentHistory.insert(0, username);
+    final url = Uri.parse('https://api.mojang.com/users/profiles/minecraft/$username');
+
+    try {
+      final response = await http.get(url);
+
+      if (response.statusCode == 200) {
+
+        final data = jsonDecode(response.body);
+        final String officialName = data['name'];
+        final String uuid = data['id'];
 
 
-    if (currentHistory.length > 6) {
-      currentHistory = currentHistory.sublist(0, 6);
+        List<dynamic> history = _historyBox.get('players', defaultValue: []);
+        List<String> currentHistory = List<String>.from(history);
+        currentHistory.removeWhere((name) => name.toLowerCase() == officialName.toLowerCase());
+        currentHistory.insert(0, officialName);
+
+        if (currentHistory.length > 6) {
+          currentHistory = currentHistory.sublist(0, 6);
+        }
+        _historyBox.put('players', currentHistory);
+
+        setState(() {
+          _isLoading = false;
+        });
+
+        _usernameController.clear();
+
+
+        if (mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => StatsScreen(username: officialName),
+            ),
+          );
+        }
+      } else if (response.statusCode == 404) {
+        _showError('Gracz "$username" nie istnieje w bazie Minecraft!');
+      } else {
+        _showError('Błąd komunikacji z serwerem Mojang. Spróbuj później.');
+      }
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      _showError('Brak połączenia z siecią. Sprawdź internet.');
     }
+  }
 
 
-    _historyBox.put('players', currentHistory);
-
-
-    _usernameController.clear();
-
+  void _showError(String message) {
     if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => StatsScreen(username: username),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
         ),
       );
     }
@@ -105,7 +144,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
                       suffixIcon: IconButton(
                         icon: const Icon(Icons.arrow_forward, color: Colors.greenAccent),
-                        onPressed: () => _addPlayerToHive(_usernameController.text.trim()),
+                        onPressed: () => _searchAndAddPlayer(_usernameController.text.trim()),
                       ),
                     ),
                   ),
